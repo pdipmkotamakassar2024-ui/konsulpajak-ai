@@ -5,12 +5,13 @@ export interface ProviderStreamResult {
   textStream: AsyncIterable<string>;
   finishReason?: PromiseLike<unknown>;
   usage?: PromiseLike<unknown>;
+  totalUsage?: PromiseLike<unknown>;
   warnings?: PromiseLike<unknown>;
 }
 
 export interface ProviderAttemptRunner {
   stream: () => ProviderStreamResult | Promise<ProviderStreamResult>;
-  retryText: () => Promise<{ text: string; finishReason?: unknown }>;
+  retryText: () => Promise<{ text: string; finishReason?: unknown; usage?: unknown; totalUsage?: unknown }>;
 }
 
 export class PartialStreamError extends Error {
@@ -48,7 +49,7 @@ export interface StreamFallbackOptions {
 /**
  * Streams text from the primary AI provider and transparently falls back to the
  * next provider in the chain when a failure happens before any non-whitespace
- * output has been emitted to the client.
+ * output has been emitted to the client. Returns token usage metadata when available.
  */
 export async function streamWithProviderFallback({
   providers,
@@ -56,7 +57,7 @@ export async function streamWithProviderFallback({
   onChunk,
   onFallback,
   onEmptyStream,
-}: StreamFallbackOptions): Promise<{ text: string; provider: AIProvider }> {
+}: StreamFallbackOptions): Promise<{ text: string; provider: AIProvider; usage?: unknown }> {
   if (providers.length === 0) {
     throw new Error("No AI providers configured.");
   }
@@ -90,7 +91,7 @@ export async function streamWithProviderFallback({
       if (!hasEmitted) {
         const [finishReasonRes, usageRes, warningsRes] = await Promise.allSettled([
           Promise.resolve(result.finishReason),
-          Promise.resolve(result.usage),
+          Promise.resolve(result.totalUsage ?? result.usage),
           Promise.resolve(result.warnings),
         ]);
         onEmptyStream?.({
@@ -108,9 +109,17 @@ export async function streamWithProviderFallback({
         fullText = retryText;
         hasEmitted = true;
         onChunk(fullText);
+        return { text: fullText.trim(), provider, usage: retry.totalUsage ?? retry.usage };
       }
 
-      return { text: fullText.trim(), provider };
+      let usage: unknown;
+      try {
+        usage = await Promise.resolve(result.totalUsage ?? result.usage);
+      } catch {
+        usage = undefined;
+      }
+
+      return { text: fullText.trim(), provider, usage };
     } catch (error) {
       if (hasEmitted) {
         throw new PartialStreamError(fullText, provider, error);

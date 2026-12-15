@@ -29,6 +29,13 @@ describe("AI provider fallback", () => {
     expect(answer).toContain("akhir bulan berikutnya");
   });
 
+  it("answers SP2DK questions from curated sources during an outage", () => {
+    const answer = buildCuratedFallbackAnswer("Saya dapat surat SP2DK dari KPP, apa langkahnya?");
+    expect(answer).toContain("SP2DK");
+    expect(answer).toContain("14 hari kalender");
+    expect(answer).toContain("PMK Nomor 111 Tahun 2025");
+  });
+
   it("returns null when no curated rule matches", () => {
     expect(buildCuratedFallbackAnswer("halo apa kabar")).toBeNull();
   });

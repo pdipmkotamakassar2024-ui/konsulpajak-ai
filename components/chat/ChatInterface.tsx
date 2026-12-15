@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useChat } from "@ai-sdk/react";
 import { TextStreamChatTransport } from "ai";
 import Sidebar from "./Sidebar";
@@ -8,9 +8,18 @@ import TopBar from "./TopBar";
 import WelcomeState from "./WelcomeState";
 import MessageList from "./MessageList";
 import ChatInputBar from "./ChatInputBar";
+import QuotaExhaustedCard from "./QuotaExhaustedCard";
 
 import { User } from "@supabase/supabase-js";
-import type { ChatAttachment, ChatSummary, StoredChatMessage } from "@/lib/chat/types";
+import {
+  FREE_CHAT_LIMIT,
+  GUEST_CHAT_LIMIT,
+  type ChatAttachment,
+  type ChatSummary,
+  type QuotaExhaustedPayload,
+  type QuotaStatus,
+  type StoredChatMessage,
+} from "@/lib/chat/types";
 
 export default function ChatInterface({ user }: { user: User | null }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -18,8 +27,28 @@ export default function ChatInterface({ user }: { user: User | null }) {
   const activeChatIdRef = useRef<string | null>(null);
   const [chatListVersion, setChatListVersion] = useState(0);
   const [darkMode, setDarkMode] = useState(false);
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
+  const [quotaNotice, setQuotaNotice] = useState<QuotaExhaustedPayload | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const refreshQuota = useCallback(async () => {
+    try {
+      const res = await fetch("/api/quota", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as QuotaStatus;
+      setQuota(data);
+      if (data.tier === "pro" || (data.chat.remaining !== null && data.chat.remaining > 0)) {
+        setQuotaNotice(null);
+      }
+    } catch {
+      // Ignore transient quota refresh failure
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshQuota();
+  }, [refreshQuota, user]);
 
   // ─── Dark mode ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -54,8 +83,29 @@ export default function ChatInterface({ user }: { user: User | null }) {
     transport: new TextStreamChatTransport({ api: '/api/chat' }),
     onFinish: () => {
       if (user) setChatListVersion((value) => value + 1);
+      void refreshQuota();
     },
   });
+
+  useEffect(() => {
+    if (!error?.message) return;
+    try {
+      const parsed = JSON.parse(error.message) as Partial<QuotaExhaustedPayload>;
+      if (parsed && parsed.code === "quota_exhausted") {
+        setQuotaNotice({
+          code: "quota_exhausted",
+          tier: parsed.tier === "guest" ? "guest" : "free",
+          limit: typeof parsed.limit === "number" ? parsed.limit : (user ? FREE_CHAT_LIMIT : GUEST_CHAT_LIMIT),
+          used: typeof parsed.used === "number" ? parsed.used : (user ? FREE_CHAT_LIMIT : GUEST_CHAT_LIMIT),
+          resetAt: parsed.resetAt ?? null,
+        });
+        clearError();
+        void refreshQuota();
+      }
+    } catch {
+      // Error bukan JSON quota_exhausted: biarkan alert error standar tampil
+    }
+  }, [error, clearError, refreshQuota, user]);
   // ─────────────────────────────────────────────────────────────────────────
 
   const isLoading = status === "submitted" || status === "streaming";
@@ -74,6 +124,9 @@ export default function ChatInterface({ user }: { user: User | null }) {
 
   const handleNewChat = () => {
     clearError();
+    if (quota?.tier === "pro" || (quota?.chat.remaining ?? 1) > 0) {
+      setQuotaNotice(null);
+    }
     setActiveChatId(null);
     setMessages([]);
   };
@@ -127,6 +180,17 @@ export default function ChatInterface({ user }: { user: User | null }) {
   const handleSend = async (content: string, attachments?: ChatAttachment[]) => {
     if ((!content.trim() && (!attachments || attachments.length === 0)) || isLoading) return;
     clearError();
+
+    if (quota && quota.tier !== "pro" && quota.chat.remaining === 0 && quota.chat.limit !== null) {
+      setQuotaNotice({
+        code: "quota_exhausted",
+        tier: quota.tier,
+        limit: quota.chat.limit,
+        used: quota.chat.used,
+        resetAt: quota.chat.resetAt,
+      });
+      return;
+    }
 
     let currentChatId = activeChatId;
     const displayText = content || "Tolong analisis lampiran ini.";
@@ -182,6 +246,7 @@ export default function ChatInterface({ user }: { user: User | null }) {
         onPromptClick={handleSend}
         user={user}
         refreshKey={chatListVersion}
+        quota={quota}
       />
 
       {/* Main content */}
@@ -208,11 +273,17 @@ export default function ChatInterface({ user }: { user: User | null }) {
           ) : (
             <MessageList messages={messages} isTyping={isLoading} onRegenerate={handleRegenerate} />
           )}
+          {quotaNotice && (
+            <QuotaExhaustedCard
+              notice={quotaNotice}
+              onDismiss={() => setQuotaNotice(null)}
+            />
+          )}
           <div ref={messagesEndRef} />
         </div>
 
         {/* Input bar — selalu tampil */}
-        <ChatInputBar onSend={handleSend} isLoading={isLoading} />
+        <ChatInputBar onSend={handleSend} isLoading={isLoading} quota={quota} />
       </main>
     </div>
   );

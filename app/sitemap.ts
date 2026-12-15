@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
+import { ARTICLES } from "@/lib/articles";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://konsulpajak-ai.com").replace(/\/+$/, "");
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date("2026-12-15T00:00:00.000Z");
+  const lastModified = new Date("2026-12-16T00:00:00.000Z");
 
   return [
     {
@@ -12,6 +13,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 1,
     },
+    {
+      url: `${siteUrl}/artikel`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    ...ARTICLES.map((article) => ({
+      url: `${siteUrl}/artikel/${article.slug}`,
+      lastModified: new Date(article.updatedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.85,
+    })),
     {
       url: `${siteUrl}/kalkulator`,
       lastModified,

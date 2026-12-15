@@ -11,8 +11,11 @@ async function* chunksOf(items: string[], throwAtEnd?: Error): AsyncIterable<str
 describe("streamWithProviderFallback", () => {
   it("streams from Groq when primary succeeds without calling Gemini", async () => {
     const emitted: string[] = [];
-    const runProvider = vi.fn((provider: "groq" | "google") => ({
-      stream: () => ({ textStream: chunksOf([`Halo dari ${provider}`]) }),
+    const runProvider = vi.fn((provider: "groq" | "google" | "google-pro") => ({
+      stream: () => ({
+        textStream: chunksOf([`Halo dari ${provider}`]),
+        totalUsage: Promise.resolve({ inputTokens: 12, outputTokens: 8, totalTokens: 20 }),
+      }),
       retryText: async () => ({ text: "" }),
     }));
 
@@ -22,7 +25,11 @@ describe("streamWithProviderFallback", () => {
       onChunk: (chunk) => emitted.push(chunk),
     });
 
-    expect(result).toEqual({ text: "Halo dari groq", provider: "groq" });
+    expect(result).toEqual({
+      text: "Halo dari groq",
+      provider: "groq",
+      usage: { inputTokens: 12, outputTokens: 8, totalTokens: 20 },
+    });
     expect(emitted).toEqual(["Halo dari groq"]);
     expect(runProvider).toHaveBeenCalledTimes(1);
     expect(runProvider).toHaveBeenCalledWith("groq");
@@ -50,7 +57,7 @@ describe("streamWithProviderFallback", () => {
       onFallback,
     });
 
-    expect(result).toEqual({ text: "Jawaban Gemini", provider: "google" });
+    expect(result).toEqual({ text: "Jawaban Gemini", provider: "google", usage: undefined });
     expect(emitted).toEqual(["Jawaban ", "Gemini"]);
     expect(onFallback).toHaveBeenCalledWith(expect.objectContaining({
       failedProvider: "groq",
@@ -79,7 +86,7 @@ describe("streamWithProviderFallback", () => {
       onChunk: (chunk) => emitted.push(chunk),
     });
 
-    expect(result).toEqual({ text: "Dari Gemini", provider: "google" });
+    expect(result).toEqual({ text: "Dari Gemini", provider: "google", usage: undefined });
     expect(emitted).toEqual(["Dari Gemini"]);
   });
 
