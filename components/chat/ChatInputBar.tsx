@@ -2,15 +2,17 @@
 
 import { useRef, useEffect, useState } from "react";
 import Image from "next/image";
-import type { ChatAttachment } from "@/lib/chat/types";
+import Link from "next/link";
+import type { ChatAttachment, QuotaStatus } from "@/lib/chat/types";
 import { stripDataUrlPrefix, validateAttachmentList } from "@/lib/chat/attachments";
 
 interface ChatInputBarProps {
   onSend: (message: string, attachments?: ChatAttachment[]) => void | Promise<void>;
   isLoading: boolean;
+  quota?: QuotaStatus | null;
 }
 
-export default function ChatInputBar({ onSend, isLoading }: ChatInputBarProps) {
+export default function ChatInputBar({ onSend, isLoading, quota }: ChatInputBarProps) {
   const [value, setValue] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -206,6 +208,39 @@ export default function ChatInputBar({ onSend, isLoading }: ChatInputBarProps) {
             </div>
             );
           })}
+        </div>
+      )}
+
+      {quota && quota.tier !== "pro" && quota.chat.limit !== null && (
+        <div
+          style={{
+            maxWidth: "760px",
+            width: "100%",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "0 14px 6px",
+            fontSize: "11.5px",
+            color: quota.chat.remaining === 0 ? "#DC2626" : "var(--text-faint)",
+          }}
+        >
+          <span>
+            {quota.chat.remaining === 0 ? (
+              <>
+                Kuota habis ({quota.chat.used}/{quota.chat.limit}) —{" "}
+                <Link href="/harga" style={{ color: "var(--primary-dark)", fontWeight: 600, textDecoration: "underline" }}>
+                  lihat Paket Pro
+                </Link>
+              </>
+            ) : (
+              `Pertanyaan ke-${Math.min(quota.chat.used + 1, quota.chat.limit)} dari ${quota.chat.limit} (${quota.tier === "guest" ? "Tamu" : "Gratis"})`
+            )}
+          </span>
+          {quota.tier === "guest" && (
+            <Link href="/login" style={{ color: "var(--primary-dark)", fontWeight: 600, textDecoration: "none" }}>
+              Login Google (5 kuota)
+            </Link>
+          )}
         </div>
       )}
 

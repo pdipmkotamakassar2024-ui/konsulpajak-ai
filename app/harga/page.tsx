@@ -13,6 +13,7 @@ export default function HargaPage() {
       gradient: "linear-gradient(135deg, #3B82F6 0%, #2563EB 100%)",
       features: [
         "Akses chat tanpa batas (Unlimited)",
+        "Kalkulator PPh 21 (tanpa batas)",
         "Riwayat konsultasi tersimpan",
         "Analisis dokumen & faktur pajak",
         "Knowledge base regulasi terkurasi",

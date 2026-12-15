@@ -61,6 +61,17 @@ describe("regulatory knowledge", () => {
   it("does not force a blanket refusal for an unmatched stable concept", () => {
     expect(buildRegulatoryContext("apa itu kredit pajak?")).toContain("tetap boleh menjawab konsep perpajakan umum");
   });
+
+  it("retrieves verified SP2DK guidance including PMK 111/2025 and 14 calendar days", () => {
+    const entries = selectRegulatoryEntries("saya dapat sp2dk dari kpp, apa yang harus dilakukan?");
+    const context = buildRegulatoryContext("saya dapat sp2dk dari kpp");
+
+    expect(entries[0]?.id).toBe("sp2dk-pengawasan-kepatuhan");
+    expect(context).toContain("PMK Nomor 111 Tahun 2025");
+    expect(context).toContain("14 hari kalender");
+    expect(context).toContain("7 hari kalender");
+    expect(context).toContain("LHP2DK");
+  });
 });
 
 describe("Coretax prompt", () => {
@@ -88,5 +99,17 @@ describe("Coretax prompt", () => {
     expect(prompt).toContain("per 20 Agustus 2026");
     expect(prompt).toContain("pajak.go.id");
     expect(prompt).toContain("Jangan menjadikan blog");
+  });
+
+  it("includes live user quota info when provided", () => {
+    const prompt = buildCoretaxSystemPrompt({
+      currentDate: "16 Desember 2026",
+      regulatoryContext: "FAKTA RESMI",
+      quotaInfo: "Status kuota pengguna: Tamu (belum login). Pertanyaan ini adalah ke-2 dari 3 dalam 24 jam.",
+    });
+
+    expect(prompt).toContain("STATUS KUOTA PENGGUNA");
+    expect(prompt).toContain("ke-2 dari 3 dalam 24 jam");
+    expect(prompt).toContain("menu /harga");
   });
 });

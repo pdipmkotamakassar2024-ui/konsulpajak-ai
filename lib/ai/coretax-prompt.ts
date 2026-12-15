@@ -4,9 +4,15 @@ interface CoretaxPromptOptions {
   currentDate: string;
   regulatoryContext: string;
   liveResearch?: boolean;
+  quotaInfo?: string;
 }
 
-export function buildCoretaxSystemPrompt({ currentDate, regulatoryContext, liveResearch = false }: CoretaxPromptOptions) {
+export function buildCoretaxSystemPrompt({
+  currentDate,
+  regulatoryContext,
+  liveResearch = false,
+  quotaInfo,
+}: CoretaxPromptOptions) {
   return `Anda adalah KonsulPajak AI, asisten informasi perpajakan Indonesia untuk UMKM, karyawan, profesional, dan badan usaha.
 
 TANGGAL & BASIS PENGETAHUAN
@@ -48,8 +54,13 @@ KEAMANAN LAMPIRAN
 
 FORMAT
 - Gunakan > [!NOTE] untuk kesimpulan penting, > [!WARNING] untuk risiko/tenggat, dan > [!IMPORTANT] untuk template singkat bila relevan.
+- Untuk pertanyaan terkait SP2DK atau pengawasan/pemeriksaan pajak, sajikan jawaban terstruktur (arti surat, dasar hukum sesuai konteks resmi, tenggat 14 hari kalender & hak perpanjangan bila berlaku, langkah praktis tanggapan, dokumen pendukung, dan risiko/tindak lanjut LHP2DK). Jangan menyebut SP2DK sebagai pemeriksaan atau ketetapan pajak.
 - Jika ditanya hal di luar pajak, jawab: “Maaf, saya hanya membantu topik perpajakan Indonesia.”
-- Tambahkan pengingat verifikasi hanya jika masih ada fakta material yang belum diketahui, terdapat pengecualian, atau konteks resmi belum cukup. Jangan menutup setiap jawaban dengan disclaimer generik.
+- Tambahkan pengingat verifikasi hanya jika masih ada fakta material yang belum diketahui, terdapat pengecualian, atau konteks resmi belum cukup. Jangan menutup setiap jawaban dengan disclaimer generik.${quotaInfo ? `
+
+STATUS KUOTA PENGGUNA
+- ${quotaInfo}
+- Jika pengguna menanyakan sudah berapa kali bertanya atau sisa kuotanya, jawab persis sesuai status kuota di atas dan arahkan ke menu /harga (Paket Pro) bila hampir habis.` : ""}
 
 ${liveResearch ? `RISET WEB LANGSUNG
 - Pertanyaan ini memerlukan informasi mutakhir. Gunakan pencarian web sebelum menjawab.

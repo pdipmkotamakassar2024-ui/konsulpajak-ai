@@ -6,7 +6,7 @@ import { User } from "@supabase/supabase-js";
 import { logout } from "@/app/auth/actions";
 import { useState, useEffect } from "react";
 import { suggestions } from "./WelcomeState";
-import type { ChatSummary } from "@/lib/chat/types";
+import { formatPlanLabel, type ChatSummary, type QuotaStatus } from "@/lib/chat/types";
 
 const tools = [
   {
@@ -26,6 +26,17 @@ const tools = [
     ),
     label: "Kalkulator Pajak",
     href: "/kalkulator",
+  },
+  {
+    id: "artikel",
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    ),
+    label: "Artikel Pajak",
+    href: "/artikel",
   },
   {
     id: "deadline",
@@ -52,9 +63,10 @@ interface SidebarProps {
   onPromptClick?: (prompt: string) => void;
   user?: User | null;
   refreshKey?: number;
+  quota?: QuotaStatus | null;
 }
 
-export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDeleteChat, onPromptClick, user, refreshKey = 0 }: SidebarProps) {
+export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDeleteChat, onPromptClick, user, refreshKey = 0, quota }: SidebarProps) {
   const [recentChats, setRecentChats] = useState<ChatSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -239,8 +251,45 @@ export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDe
                 {user ? (user.user_metadata?.name || user.email) : "Pengguna Tamu"}
               </div>
               <div style={{ fontSize: "11px", color: "var(--text-faint)" }}>
-                {user ? "Paket Gratis · Maks 5 Prompt" : "Belum Login"}
+                {quota ? (
+                  quota.tier === "pro" ? (
+                    `Paket Pro (${formatPlanLabel(quota.plan)}) · Tanpa batas`
+                  ) : quota.tier === "guest" ? (
+                    `Tamu · Terpakai ${quota.chat.used} dari ${quota.chat.limit ?? 3}`
+                  ) : (
+                    `Paket Gratis · Terpakai ${quota.chat.used} dari ${quota.chat.limit ?? 5}`
+                  )
+                ) : user ? (
+                  "Paket Gratis · Maks 5 Prompt"
+                ) : (
+                  "Tamu · Maks 3 Prompt"
+                )}
               </div>
+              {quota && quota.tier !== "pro" && quota.chat.limit ? (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    marginTop: "5px",
+                    height: "4px",
+                    width: "100%",
+                    borderRadius: "99px",
+                    background: "var(--border-subtle)",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      height: "100%",
+                      width: `${Math.min(100, Math.round((quota.chat.used / quota.chat.limit) * 100))}%`,
+                      background:
+                        quota.chat.remaining === 0
+                          ? "#EF4444"
+                          : "linear-gradient(90deg, #3B82F6, #6366F1)",
+                      transition: "width 0.25s ease",
+                    }}
+                  />
+                </div>
+              ) : null}
             </div>
             {user ? (
               <form action={logout}>

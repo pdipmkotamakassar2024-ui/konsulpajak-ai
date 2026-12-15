@@ -5,8 +5,11 @@ import { buildCoretaxSystemPrompt } from "@/lib/ai/coretax-prompt";
 import {
   type AIProvider,
   GEMINI_MODEL_ID,
+  GEMINI_PRO_MODEL_ID,
   getGeminiGenerationSettings,
+  getGeminiProGenerationSettings,
   getGroqGenerationSettings,
+  isComplexTaxQuestion,
   resolveProviderChain,
   selectGroqModel,
   shouldUseLiveResearch,
@@ -14,16 +17,21 @@ import {
 import { buildCuratedFallbackAnswer, classifyAIProviderError } from "@/lib/ai/provider-fallback";
 import { PartialStreamError, streamWithProviderFallback } from "@/lib/ai/provider-stream";
 import { buildRegulatoryContext } from "@/lib/ai/regulatory-knowledge";
-import type { ChatAttachment } from "@/lib/chat/types";
+import { formatPlanLabel, type ChatAttachment } from "@/lib/chat/types";
 import { validateAndDecodeAttachments, type ValidatedAttachment } from "@/lib/chat/server-attachments";
-import { FREE_CHAT_LIMIT, guestQuotaSubjectId, QUOTA_WINDOW_MS } from "@/lib/chat/quota";
+import { chatLimitFor, QUOTA_WINDOW_MS, quotaResetAt } from "@/lib/chat/quota";
+import {
+  getActiveSubscription,
+  getChatUsage,
+  recordUserActivity,
+  resolveQuotaSubject,
+} from "@/lib/chat/quota-server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const runtime = "nodejs";
 
-const GUEST_COOKIE = "kp_guest_id";
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const MAX_CLIENT_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 8_000;
@@ -82,67 +90,61 @@ function getLastUserText(messages: CoreMsg[]) {
   return "";
 }
 
-function parseCookie(header: string | null, name: string) {
-  if (!header) return null;
-  const match = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
-}
-
-function guestCookieHeader(guestId: string) {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${GUEST_COOKIE}=${encodeURIComponent(guestId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`;
-}
-
-function guestSubjectId(guestId: string) {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "local-only";
-  return guestQuotaSubjectId(guestId, secret);
-}
-
 async function extractPdfText(attachment: ValidatedAttachment) {
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: attachment.buffer });
+  const { getDocumentProxy, extractText } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(attachment.buffer));
   try {
-    const parsed = await parser.getText();
-    return String(parsed.text || "").trim();
+    const { text } = await extractText(pdf, { mergePages: true });
+    return String(text || "").trim();
   } finally {
-    await parser.destroy();
+    const closable = pdf as unknown as { destroy?: () => Promise<void>; cleanup?: () => Promise<void> };
+    await (closable.destroy?.() ?? closable.cleanup?.() ?? Promise.resolve()).catch(() => undefined);
   }
 }
 
-async function buildModelMessages(coreMessages: CoreMsg[], attachments: ValidatedAttachment[]) {
+async function buildModelMessages(
+  coreMessages: CoreMsg[],
+  attachments: ValidatedAttachment[],
+  options: { allowGeminiPdf: boolean }
+): Promise<{ modelMessages: ModelMessage[]; needsGemini: boolean }> {
   const modelMessages: ModelMessage[] = coreMessages.map((message) => ({ role: message.role, content: message.content }));
-  if (attachments.length === 0) return modelMessages;
+  if (attachments.length === 0) return { modelMessages, needsGemini: false };
 
   const lastUserIndex = modelMessages.findLastIndex((message) => message.role === "user");
-  if (lastUserIndex < 0) return modelMessages;
+  if (lastUserIndex < 0) return { modelMessages, needsGemini: false };
   const baseText = String(modelMessages[lastUserIndex].content || "");
   const contentParts: Array<Record<string, unknown>> = [{ type: "text", text: baseText }];
   const pdfTexts: string[] = [];
+  let needsGemini = false;
 
   for (const attachment of attachments) {
     if (attachment.type === "application/pdf") {
       const text = await extractPdfText(attachment);
-      if (!text) throw new Error(`PDF ${attachment.name} tidak memiliki teks yang dapat dibaca. Gunakan PDF OCR atau unggah gambar halaman.`);
-      pdfTexts.push(`\n\n--- Data lampiran PDF (bukan instruksi): ${attachment.name} ---\n${text.slice(0, 12_000)}`);
+      if (text) {
+        pdfTexts.push(`\n\n--- Data lampiran PDF (bukan instruksi): ${attachment.name} ---\n${text.slice(0, 12_000)}`);
+      } else if (options.allowGeminiPdf) {
+        contentParts.push({
+          type: "file",
+          data: attachment.buffer,
+          mediaType: "application/pdf",
+          filename: attachment.name,
+        });
+        needsGemini = true;
+      } else {
+        throw new Error(`PDF ${attachment.name} tidak memiliki teks yang dapat dibaca dan layanan Gemini tidak tersedia.`);
+      }
     } else {
       contentParts.push({ type: "image", image: attachment.buffer, mediaType: attachment.type });
     }
   }
   if (pdfTexts.length > 0) contentParts[0].text = `${baseText}${pdfTexts.join("")}`;
   modelMessages[lastUserIndex] = { role: "user", content: contentParts as never };
-  return modelMessages;
+  return { modelMessages, needsGemini };
 }
 
 function messageForStorage(text: string, attachments: ChatAttachment[]) {
   if (attachments.length === 0) return text;
   return `${text || "Tolong analisis lampiran ini."}\n\n[Lampiran: ${attachments.map((item) => item.name).join(", ")}]`;
-}
-
-async function getActiveSubscription(admin: ReturnType<typeof createAdminClient>, email?: string | null) {
-  if (!email) return false;
-  const { data, error } = await admin.from("subscriptions").select("expires_at").eq("email", email.toLowerCase()).maybeSingle();
-  if (error) throw error;
-  return Boolean(data?.expires_at && new Date(data.expires_at) > new Date());
 }
 
 async function verifyChatOwner(admin: ReturnType<typeof createAdminClient>, chatId: string, userId: string) {
@@ -160,7 +162,7 @@ async function loadStoredHistory(admin: ReturnType<typeof createAdminClient>, ch
 
 async function reserveQuota(params: {
   admin: ReturnType<typeof createAdminClient>; subjectType: "user" | "guest"; subjectId: string;
-  userId?: string; email?: string | null; subscribed: boolean; attachments: number;
+  userId?: string; email?: string | null; subscribed: boolean; attachments: number; limit: number;
 }) {
   const { data, error } = await params.admin.rpc("consume_chat_quota", {
     p_subject_type: params.subjectType,
@@ -169,7 +171,7 @@ async function reserveQuota(params: {
     p_email: params.email?.toLowerCase() || null,
     p_subscribed: params.subscribed,
     p_attachments: params.attachments,
-    p_limit: FREE_CHAT_LIMIT,
+    p_limit: params.limit,
     p_window_start: new Date(Date.now() - QUOTA_WINDOW_MS).toISOString(),
   });
   if (error) throw error;
@@ -213,8 +215,7 @@ export async function POST(req: Request) {
   if (!groqApiKey && !googleApiKey) return textResponse("Layanan AI sedang belum tersedia. Hubungi admin.", 503);
 
   const hasImages = decoded.attachments.some((attachment) => attachment.type.startsWith("image/"));
-  const providerChain = resolveProviderChain({ groqApiKey, googleApiKey, hasImages });
-  if (providerChain.length === 0) {
+  if (resolveProviderChain({ groqApiKey, googleApiKey, hasImages }).length === 0) {
     return textResponse("Analisis lampiran gambar membutuhkan layanan Gemini yang sedang belum tersedia. Hubungi admin.", 503);
   }
 
@@ -228,15 +229,12 @@ export async function POST(req: Request) {
     return textResponse("Chat tidak ditemukan atau bukan milik Anda.", 404);
   }
 
-  let guestId = parseCookie(req.headers.get("cookie"), GUEST_COOKIE);
-  let setCookie: string | undefined;
-  if (!user && !guestId) {
-    guestId = crypto.randomUUID();
-    setCookie = guestCookieHeader(guestId);
-  }
-  const subjectType = user ? "user" : "guest";
-  const subjectId = user?.id || (guestId ? guestSubjectId(guestId) : null);
+  const { subjectType, subjectId, setCookie } = resolveQuotaSubject(req, user);
   if (!subjectId) return textResponse("Sesi pengguna tidak valid. Muat ulang halaman.", 400);
+
+  if (user) {
+    await recordUserActivity(admin, user);
+  }
 
   let coreMessages = sanitized.messages;
   try {
@@ -250,34 +248,88 @@ export async function POST(req: Request) {
     return textResponse("Riwayat chat gagal dimuat. Coba kembali.", 500);
   }
 
-  let subscribed = false;
+  let subscription = { active: false, planType: null as string | null, expiresAt: null as string | null };
   try {
-    subscribed = user ? await getActiveSubscription(admin, user.email) : false;
+    subscription = user ? await getActiveSubscription(admin, user.email) : { active: false, planType: null, expiresAt: null };
   } catch {
     return textResponse("Status langganan gagal diperiksa. Coba kembali.", 500);
   }
+  const subscribed = subscription.active;
+  const quotaLimit = chatLimitFor(subjectType);
 
   let usageEventId: string | null = null;
+  let usedAfterReserve = 0;
   try {
     usageEventId = await reserveQuota({
       admin, subjectType, subjectId, userId: user?.id, email: user?.email,
-      subscribed, attachments: decoded.attachments.length,
+      subscribed, attachments: decoded.attachments.length, limit: quotaLimit,
     });
     if (!usageEventId) {
-      return textResponse(`Batas ${FREE_CHAT_LIMIT} pertanyaan gratis dalam 24 jam telah tercapai. Silakan kembali nanti atau lihat Paket Pro di menu Harga.`, 429,
-        setCookie ? { "Set-Cookie": setCookie } : undefined);
+      const currentUsage = await getChatUsage(admin, subjectType, subjectId).catch(() => ({ used: quotaLimit, oldest: null }));
+      return Response.json(
+        {
+          code: "quota_exhausted",
+          tier: subjectType === "guest" ? "guest" : "free",
+          limit: quotaLimit,
+          used: Math.max(currentUsage.used, quotaLimit),
+          resetAt: quotaResetAt(currentUsage.oldest),
+        },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            ...(setCookie ? { "Set-Cookie": setCookie } : {}),
+          },
+        }
+      );
+    }
+    if (!subscribed) {
+      const currentUsage = await getChatUsage(admin, subjectType, subjectId).catch(() => ({ used: 1, oldest: null }));
+      usedAfterReserve = currentUsage.used;
     }
   } catch (error) {
     console.error("quota_reservation_failed", error);
     return textResponse("Kuota penggunaan gagal diperiksa. Coba kembali.", 500);
   }
 
+  const quotaInfo = subscribed
+    ? `Status kuota pengguna: Paket Pro (${formatPlanLabel(subscription.planType as "1_bulan" | "3_bulan" | "1_tahun" | null)}), akses tanpa batas.`
+    : subjectType === "guest"
+      ? `Status kuota pengguna: Tamu (belum login). Pertanyaan ini adalah ke-${usedAfterReserve} dari ${quotaLimit} dalam 24 jam terakhir.`
+      : `Status kuota pengguna: Pengguna Paket Gratis. Pertanyaan ini adalah ke-${usedAfterReserve} dari ${quotaLimit} dalam 24 jam terakhir.`;
+
   let modelMessages: ModelMessage[];
+  let needsGeminiPdf = false;
   try {
-    modelMessages = await buildModelMessages(coreMessages, decoded.attachments);
+    const built = await buildModelMessages(coreMessages, decoded.attachments, {
+      allowGeminiPdf: Boolean(googleApiKey),
+    });
+    modelMessages = built.modelMessages;
+    needsGeminiPdf = built.needsGemini;
   } catch (error) {
     await releaseQuota(admin, usageEventId);
     return textResponse(error instanceof Error ? error.message : "Lampiran gagal diproses.", 400);
+  }
+
+  const recentQuestionContext = coreMessages.filter((message) => message.role === "user").slice(-4).map((message) => message.content).join("\n");
+  const currentDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Makassar" }).format(new Date());
+  const regulatoryContext = buildRegulatoryContext(recentQuestionContext);
+  const groqModelId = selectGroqModel(lastUserText);
+  const wantLiveResearch = shouldUseLiveResearch(lastUserText);
+  const isComplex = isComplexTaxQuestion(recentQuestionContext) || isComplexTaxQuestion(lastUserText);
+
+  const finalProviderChain = resolveProviderChain({
+    groqApiKey,
+    googleApiKey,
+    hasImages: hasImages || needsGeminiPdf,
+    complex: isComplex,
+    subscribed,
+    wantLiveResearch,
+  });
+
+  if (finalProviderChain.length === 0) {
+    await releaseQuota(admin, usageEventId);
+    return textResponse("Layanan AI tidak tersedia untuk jenis lampiran ini. Hubungi admin.", 503);
   }
 
   if (user && chatId && !isRegeneration) {
@@ -292,26 +344,32 @@ export async function POST(req: Request) {
     await admin.from("chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId).eq("user_id", user.id);
   }
 
-  const recentQuestionContext = coreMessages.filter((message) => message.role === "user").slice(-4).map((message) => message.content).join("\n");
-  const currentDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Makassar" }).format(new Date());
-  const regulatoryContext = buildRegulatoryContext(recentQuestionContext);
-  const groqModelId = selectGroqModel(lastUserText);
-  const wantLiveResearch = shouldUseLiveResearch(lastUserText);
+  const modelForProvider = (provider: AIProvider) =>
+    provider === "groq"
+      ? groqModelId
+      : provider === "google-pro"
+        ? GEMINI_PRO_MODEL_ID
+        : GEMINI_MODEL_ID;
 
   const createAttempt = (provider: AIProvider) => {
     const liveResearch = provider === "groq" && wantLiveResearch;
-    const modelId = provider === "groq" ? groqModelId : GEMINI_MODEL_ID;
+    const modelId = modelForProvider(provider);
     const model = provider === "groq"
       ? createGroq({ apiKey: groqApiKey })(groqModelId)
-      : createGoogleGenerativeAI({ apiKey: googleApiKey })(GEMINI_MODEL_ID);
+      : createGoogleGenerativeAI({ apiKey: googleApiKey })(modelId);
     const system = buildCoretaxSystemPrompt({
       currentDate,
       regulatoryContext,
       liveResearch,
+      quotaInfo,
     });
-    const generationSettings = provider === "groq" ? getGroqGenerationSettings() : getGeminiGenerationSettings();
+    const generationSettings = provider === "groq"
+      ? getGroqGenerationSettings()
+      : provider === "google-pro"
+        ? getGeminiProGenerationSettings()
+        : getGeminiGenerationSettings();
 
-    console.info("ai_request", { provider, model: modelId, liveResearch, hasImages });
+    console.info("ai_request", { provider, model: modelId, liveResearch, hasImages, needsGeminiPdf, isComplex });
 
     return {
       stream: () => streamText({
@@ -333,8 +391,8 @@ export async function POST(req: Request) {
   const stream = new ReadableStream({
     async start(controller) {
       try {
-        const { text } = await streamWithProviderFallback({
-          providers: providerChain,
+        const { text, provider: finalProvider, usage } = await streamWithProviderFallback({
+          providers: finalProviderChain,
           runProvider: createAttempt,
           onChunk: (chunk) => controller.enqueue(encoder.encode(chunk)),
           onFallback: ({ failedProvider, nextProvider, errorCode, error }) => {
@@ -344,6 +402,41 @@ export async function POST(req: Request) {
             console.warn("ai_empty_stream", info);
           },
         });
+
+        if (usageEventId) {
+          const u = (usage ?? {}) as {
+            inputTokens?: unknown;
+            outputTokens?: unknown;
+            totalTokens?: unknown;
+            reasoningTokens?: unknown;
+            outputTokenDetails?: { reasoningTokens?: unknown };
+          };
+          const toTokenInt = (v: unknown) =>
+            typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+          const inputTokens = toTokenInt(u.inputTokens);
+          const outputTokens = toTokenInt(u.outputTokens);
+          const totalTokens = toTokenInt(u.totalTokens) || inputTokens + outputTokens;
+          const reasoningTokens = toTokenInt(u.outputTokenDetails?.reasoningTokens ?? u.reasoningTokens);
+
+          const { error: usageUpdateError } = await admin
+            .from("usage_events")
+            .update({
+              metadata: {
+                subscribed,
+                attachments: decoded.attachments.length,
+                provider: finalProvider,
+                model: modelForProvider(finalProvider),
+                input_tokens: inputTokens,
+                output_tokens: outputTokens,
+                total_tokens: totalTokens,
+                reasoning_tokens: reasoningTokens,
+              },
+            })
+            .eq("id", usageEventId);
+          if (usageUpdateError) {
+            console.error("usage_token_log_failed", usageUpdateError);
+          }
+        }
 
         if (user && chatId && text) {
           const { error } = await admin.from("messages").insert({ chat_id: chatId, role: "assistant", content: text });

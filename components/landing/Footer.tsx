@@ -9,7 +9,7 @@ const footerLinks = {
     { label: "Harga", href: "#harga" },
     { label: "Kalkulator Pajak", href: "/kalkulator" },
     { label: "Panduan SP2DK", href: "/template-sp2dk" },
-    { label: "Blog Pajak", href: "/blog" },
+    { label: "Artikel Pajak", href: "/artikel" },
   ],
   Hukum: [
     { label: "UU HPP No. 7/2021", href: "#" },

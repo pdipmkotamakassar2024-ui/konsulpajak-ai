@@ -8,9 +8,35 @@ export interface RegulatoryEntry {
   officialSources: { label: string; url: string }[];
 }
 
-export const REGULATORY_KNOWLEDGE_VERSION = "2026-08-20";
+export const REGULATORY_KNOWLEDGE_VERSION = "2026-12-16";
 
 export const REGULATORY_KNOWLEDGE: RegulatoryEntry[] = [
+  {
+    id: "sp2dk-pengawasan-kepatuhan",
+    title: "SP2DK dan Pengawasan Kepatuhan Wajib Pajak (PMK 111/2025 & SE-05/PJ/2022)",
+    reviewedAt: REGULATORY_KNOWLEDGE_VERSION,
+    effectiveFrom: "2026-01-01",
+    keywords: [
+      "sp2dk", "surat permintaan penjelasan", "lhp2dk", "bap2dk", "klarifikasi data",
+      "surat cinta pajak", "dipanggil kpp", "account representative", "ar pajak", "kunjungan kpp",
+    ],
+    facts: [
+      "SP2DK (Surat Permintaan Penjelasan atas Data dan/atau Keterangan) adalah surat resmi yang diterbitkan Kepala KPP dan dikelola oleh Account Representative (AR) untuk meminta klarifikasi apabila ditemukan data atau keterangan yang mengindikasikan Wajib Pajak belum memenuhi kewajiban perpajakan sesuai ketentuan.",
+      "Pengaturan pengawasan kepatuhan Wajib Pajak saat ini diperkuat oleh PMK Nomor 111 Tahun 2025 (ditetapkan 30 Desember 2025, berlaku mulai 1 Januari 2026) di atas pedoman teknis operasional sebelumnya pada SE-05/PJ/2022.",
+      "SP2DK BUKAN merupakan pemeriksaan pajak dan BUKAN surat ketetapan pajak (SKP). Menerima SP2DK tidak langsung menimbulkan sanksi administrasi; namun bila Wajib Pajak membetulkan SPT dan mengakibatkan kurang bayar, berlaku sanksi bunga berdasarkan Pasal 8 ayat (2) UU KUP.",
+      "Wajib Pajak diberikan waktu paling lama 14 hari kalender untuk menyampaikan penjelasan sejak tanggal penerbitan, pengiriman (termasuk secara elektronik lewat Coretax DJP atau email terdaftar), atau penyerahan langsung SP2DK.",
+      "Sesuai PMK Nomor 111 Tahun 2025, Wajib Pajak berhak mengajukan perpanjangan jangka waktu tanggapan paling lama 7 hari kalender secara tertulis atau melalui sarana elektronik Coretax, dengan syarat pemberitahuan perpanjangan wajib diterima KPP sebelum masa 14 hari kalender normal berakhir.",
+      "Penjelasan dapat disampaikan secara tertulis, hadir langsung, maupun melalui media audiovisual/daring, dan hasil pembahasan dituangkan ke dalam Berita Acara.",
+      "Hasil akhir pengawasan P2DK dituangkan dalam LHP2DK (Laporan Hasil Permintaan Penjelasan atas Data dan/atau Keterangan). Bila penjelasan diterima dan sesuai maka selesai; bila benar ada kewajiban kurang bayar/lapor, Wajib Pajak dianjurkan melakukan pembetulan SPT dan melunasinya; bila Wajib Pajak tidak merespons atau penjelasan tidak memadai, AR dapat melakukan kunjungan (visit) dan KPP dapat mengusulkan Pemeriksaan atau Pemeriksaan Bukti Permulaan.",
+      "Langkah praktis menanggapi SP2DK: (1) pastikan keaslian surat, nomor surat, KPP, dan identitas AR melalui kontak resmi KPP atau portal Coretax DJP; (2) petakan data pembanding yang dipersoalkan (faktur pajak, bukti potong, transaksi pihak ketiga/ILAP, omzet SPT); (3) rekonsiliasi dengan pembukuan, rekening koran, dan SPT; (4) susun surat tanggapan tertulis disertai bukti pendukung lengkap; (5) kirimkan sebelum tenggat 14 hari kalender atau ajukan pemberitahuan perpanjangan sebelum hari ke-14.",
+      "Peringatan anti-penipuan: korespondensi dan pembayaran pajak resmi tidak pernah meminta transfer ke rekening pribadi/oknum ataupun meminta OTP/kata sandi akun Wajib Pajak.",
+    ],
+    officialSources: [
+      { label: "DJP — Portal Resmi Direktorat Jenderal Pajak", url: "https://www.pajak.go.id" },
+      { label: "Portal Resmi Coretax DJP", url: "https://coretaxdjp.pajak.go.id" },
+      { label: "JDIH Kementerian Keuangan (PMK 111/2025)", url: "https://jdih.kemenkeu.go.id" },
+    ],
+  },
   {
     id: "pendaftaran-npwp-online-coretax",
     title: "Pendaftaran NPWP Online melalui Coretax DJP",
