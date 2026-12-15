@@ -185,7 +185,7 @@ export default function ChatInterface({ user }: { user: User | null }) {
       />
 
       {/* Main content */}
-      <div className="main-content">
+      <main className="main-content">
         {/* Top bar */}
         <TopBar
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
@@ -213,7 +213,7 @@ export default function ChatInterface({ user }: { user: User | null }) {
 
         {/* Input bar — selalu tampil */}
         <ChatInputBar onSend={handleSend} isLoading={isLoading} />
-      </div>
+      </main>
     </div>
   );
 }

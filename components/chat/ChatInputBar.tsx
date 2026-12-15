@@ -212,6 +212,9 @@ export default function ChatInputBar({ onSend, isLoading }: ChatInputBarProps) {
       <div className="chat-input-bar" style={{ maxWidth: "760px", width: "100%" }}>
         {/* Hidden File Input */}
         <input 
+          id="chat-file-input"
+          name="attachments"
+          aria-label="Pilih file lampiran"
           type="file" 
           ref={fileInputRef} 
           onChange={handleFileSelect} 
@@ -263,6 +266,7 @@ export default function ChatInputBar({ onSend, isLoading }: ChatInputBarProps) {
         <textarea
           ref={textareaRef}
           id="chat-input"
+          name="message"
           className="chat-textarea"
           placeholder="Tanya apa saja tentang pajak Indonesia…"
           value={value}

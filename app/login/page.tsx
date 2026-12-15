@@ -34,7 +34,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{
+    <main style={{
       minHeight: "100vh",
       background: "linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%)",
       display: "flex",
@@ -211,6 +211,6 @@ export default function LoginPage() {
         @keyframes spin { to { transform: rotate(360deg); } }
         * { box-sizing: border-box; }
       `}</style>
-    </div>
+    </main>
   );
 }

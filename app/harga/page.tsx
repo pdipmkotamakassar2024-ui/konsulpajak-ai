@@ -63,7 +63,7 @@ export default function HargaPage() {
   const WA_NUMBER = "6285256276676";
 
   return (
-    <div style={{
+    <main style={{
       minHeight: "100vh",
       background: "linear-gradient(180deg, #F8FAFC 0%, #EEF4FF 100%)",
       fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
@@ -284,6 +284,6 @@ export default function HargaPage() {
           ← Kembali ke Konsultasi
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

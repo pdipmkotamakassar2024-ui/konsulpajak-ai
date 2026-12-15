@@ -2,8 +2,17 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
 import { generateText, streamText, type ModelMessage } from "ai";
 import { buildCoretaxSystemPrompt } from "@/lib/ai/coretax-prompt";
-import { GEMINI_MODEL_ID, getGeminiGenerationSettings, getGroqGenerationSettings, selectGroqModel, shouldUseLiveResearch } from "@/lib/ai/generation-config";
+import {
+  type AIProvider,
+  GEMINI_MODEL_ID,
+  getGeminiGenerationSettings,
+  getGroqGenerationSettings,
+  resolveProviderChain,
+  selectGroqModel,
+  shouldUseLiveResearch,
+} from "@/lib/ai/generation-config";
 import { buildCuratedFallbackAnswer, classifyAIProviderError } from "@/lib/ai/provider-fallback";
+import { PartialStreamError, streamWithProviderFallback } from "@/lib/ai/provider-stream";
 import { buildRegulatoryContext } from "@/lib/ai/regulatory-knowledge";
 import type { ChatAttachment } from "@/lib/chat/types";
 import { validateAndDecodeAttachments, type ValidatedAttachment } from "@/lib/chat/server-attachments";
@@ -203,6 +212,12 @@ export async function POST(req: Request) {
   const googleApiKey = (process.env.GOOGLE_GENERATIVE_AI_API_KEY || "").trim();
   if (!groqApiKey && !googleApiKey) return textResponse("Layanan AI sedang belum tersedia. Hubungi admin.", 503);
 
+  const hasImages = decoded.attachments.some((attachment) => attachment.type.startsWith("image/"));
+  const providerChain = resolveProviderChain({ groqApiKey, googleApiKey, hasImages });
+  if (providerChain.length === 0) {
+    return textResponse("Analisis lampiran gambar membutuhkan layanan Gemini yang sedang belum tersedia. Hubungi admin.", 503);
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const chatId = typeof body.chatId === "string" && /^[0-9a-f-]{36}$/i.test(body.chatId) ? body.chatId : null;
@@ -279,80 +294,76 @@ export async function POST(req: Request) {
 
   const recentQuestionContext = coreMessages.filter((message) => message.role === "user").slice(-4).map((message) => message.content).join("\n");
   const currentDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Makassar" }).format(new Date());
-  const liveResearch = Boolean(groqApiKey) && shouldUseLiveResearch(lastUserText);
-  const system = buildCoretaxSystemPrompt({
-    currentDate,
-    regulatoryContext: buildRegulatoryContext(recentQuestionContext),
-    liveResearch,
-  });
-  const provider = groqApiKey ? "groq" : "google";
+  const regulatoryContext = buildRegulatoryContext(recentQuestionContext);
   const groqModelId = selectGroqModel(lastUserText);
-  const model = groqApiKey
-    ? createGroq({ apiKey: groqApiKey })(groqModelId)
-    : createGoogleGenerativeAI({ apiKey: googleApiKey })(GEMINI_MODEL_ID);
-  console.info("ai_request", { provider, model: groqApiKey ? groqModelId : GEMINI_MODEL_ID, liveResearch });
-  const generationSettings = provider === "groq" ? getGroqGenerationSettings() : getGeminiGenerationSettings();
+  const wantLiveResearch = shouldUseLiveResearch(lastUserText);
 
-  let result: ReturnType<typeof streamText>;
-  try {
-    result = streamText({
-      model,
-      system,
-      messages: modelMessages,
-      ...generationSettings,
+  const createAttempt = (provider: AIProvider) => {
+    const liveResearch = provider === "groq" && wantLiveResearch;
+    const modelId = provider === "groq" ? groqModelId : GEMINI_MODEL_ID;
+    const model = provider === "groq"
+      ? createGroq({ apiKey: groqApiKey })(groqModelId)
+      : createGoogleGenerativeAI({ apiKey: googleApiKey })(GEMINI_MODEL_ID);
+    const system = buildCoretaxSystemPrompt({
+      currentDate,
+      regulatoryContext,
+      liveResearch,
     });
-  } catch (error) {
-    await releaseQuota(admin, usageEventId);
-    console.error("ai_initialization_failed", error);
-    return textResponse("Layanan AI gagal dimulai. Coba kembali.", 503);
-  }
+    const generationSettings = provider === "groq" ? getGroqGenerationSettings() : getGeminiGenerationSettings();
+
+    console.info("ai_request", { provider, model: modelId, liveResearch, hasImages });
+
+    return {
+      stream: () => streamText({
+        model,
+        system,
+        messages: modelMessages,
+        ...generationSettings,
+      }),
+      retryText: () => generateText({
+        model,
+        system,
+        messages: modelMessages,
+        ...generationSettings,
+      }),
+    };
+  };
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      let fullText = "";
       try {
-        for await (const chunk of result.textStream) {
-          if (!chunk) continue;
-          fullText += chunk;
-          controller.enqueue(encoder.encode(chunk));
-        }
-        if (!fullText.trim()) {
-          const [finishReason, usage, warnings] = await Promise.all([
-            result.finishReason,
-            result.usage,
-            result.warnings,
-          ]);
-          console.warn("ai_empty_stream", { finishReason, usage, warnings });
+        const { text } = await streamWithProviderFallback({
+          providers: providerChain,
+          runProvider: createAttempt,
+          onChunk: (chunk) => controller.enqueue(encoder.encode(chunk)),
+          onFallback: ({ failedProvider, nextProvider, errorCode, error }) => {
+            console.warn("ai_provider_fallback", { failedProvider, nextProvider, errorCode, error });
+          },
+          onEmptyStream: (info) => {
+            console.warn("ai_empty_stream", info);
+          },
+        });
 
-          const retry = await generateText({
-            model,
-            system,
-            messages: modelMessages,
-            ...generationSettings,
-          });
-          fullText = retry.text.trim();
-          if (!fullText) throw new Error(`Model returned an empty response after retry (${retry.finishReason}).`);
-          controller.enqueue(encoder.encode(fullText));
-        }
-        if (user && chatId && fullText.trim()) {
-          const { error } = await admin.from("messages").insert({ chat_id: chatId, role: "assistant", content: fullText.trim() });
+        if (user && chatId && text) {
+          const { error } = await admin.from("messages").insert({ chat_id: chatId, role: "assistant", content: text });
           if (error) console.error("assistant_message_storage_failed", error);
           await admin.from("chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId).eq("user_id", user.id);
         }
       } catch (error) {
-        const providerErrorCode = classifyAIProviderError(error);
-        console.error("ai_stream_failed", { providerErrorCode, error });
+        const rawError = error instanceof PartialStreamError ? error.originalError : error;
+        const providerErrorCode = classifyAIProviderError(rawError);
+        console.error("ai_stream_failed", { providerErrorCode, error: rawError });
         await releaseQuota(admin, usageEventId).catch((releaseError) => console.error("quota_release_failed", releaseError));
-        if (!fullText.trim()) {
+        if (error instanceof PartialStreamError) {
+          controller.enqueue(encoder.encode(`\n\n> [!WARNING]\n> Jawaban terhenti karena gangguan layanan AI. Kuota Anda tidak dikurangi. Kode gangguan: ${providerErrorCode}.`));
+        } else {
           const fallback = buildCuratedFallbackAnswer(lastUserText);
           if (fallback) {
             controller.enqueue(encoder.encode(fallback));
           } else {
             controller.enqueue(encoder.encode(`Layanan AI utama sedang tidak tersedia dan belum ada jawaban cadangan terkurasi untuk pertanyaan ini. Kuota Anda tidak dikurangi. Kode gangguan: ${providerErrorCode}.`));
           }
-        } else {
-          controller.enqueue(encoder.encode(`\n\n> [!WARNING]\n> Jawaban terhenti karena gangguan layanan AI. Kuota Anda tidak dikurangi. Kode gangguan: ${providerErrorCode}.`));
         }
       } finally {
         controller.close();

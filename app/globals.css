@@ -28,8 +28,8 @@
 
   --text-primary: #0B1B3B;
   --text-secondary: #1E293B;
-  --text-muted: #64748B;
-  --text-faint: #94A3B8;
+  --text-muted: #475569;
+  --text-faint: #5B6B82;
 
   --sidebar-width: 265px;
   --topbar-height: 60px;
@@ -56,8 +56,8 @@ html.dark {
 
   --text-primary: #F0F6FF;
   --text-secondary: #CBD5E1;
-  --text-muted: #94A3B8;
-  --text-faint: #64748B;
+  --text-muted: #CBD5E1;
+  --text-faint: #94A3B8;
 }
 
 html.dark body {
@@ -302,7 +302,7 @@ body {
   padding: 8px 18px 3px;
   font-size: 10.5px;
   font-weight: 700;
-  color: #94A3B8;
+  color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -316,7 +316,7 @@ body {
   transition: all 0.15s ease;
   border-radius: 8px;
   margin: 1px 8px;
-  color: #64748B;
+  color: var(--text-muted);
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
@@ -337,7 +337,7 @@ body {
   transition: all 0.15s ease;
   border-radius: 8px;
   margin: 1px 8px;
-  color: #64748B;
+  color: var(--text-muted);
   font-size: 13px;
   text-decoration: none;
 }
@@ -808,7 +808,7 @@ body {
   max-height: 200px;
   overflow-y: auto;
 }
-.chat-textarea::placeholder { color: #94A3B8; }
+.chat-textarea::placeholder { color: var(--text-faint); }
 
 .chat-input-actions {
   display: flex;
@@ -827,7 +827,7 @@ body {
   border: 1px solid transparent;
   border-radius: 8px;
   cursor: pointer;
-  color: #94A3B8;
+  color: var(--text-faint);
   transition: all 0.2s ease;
   flex-shrink: 0;
 }
@@ -864,7 +864,7 @@ body {
 
 .input-disclaimer {
   font-size: 11.5px;
-  color: #94A3B8;
+  color: var(--text-faint);
   text-align: center;
   max-width: 760px;
 }
@@ -987,7 +987,7 @@ body {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: #94A3B8;
+  color: var(--text-faint);
   font-size: 12px;
   cursor: pointer;
   transition: all 0.2s ease;

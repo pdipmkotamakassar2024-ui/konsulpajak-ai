@@ -87,7 +87,7 @@ export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDe
         <div className="sidebar-overlay" onClick={onClose} />
       )}
 
-      <aside className={`sidebar ${isOpen ? "" : "closed"}`}>
+      <aside className={`sidebar ${isOpen ? "" : "closed"}`} aria-label="Navigasi samping">
         {/* Logo — enlarged */}
         <div className="sidebar-logo-section" style={{ padding: "16px 20px" }}>
           <Link href="/" style={{ display: "inline-block", textDecoration: "none" }}>
@@ -140,21 +140,21 @@ export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDe
           {tools.map((tool) => 
             tool.comingSoon ? (
               <div key={tool.id} className="sidebar-tool-item" id={`sidebar-tool-${tool.id}`}
-                style={{ opacity: 0.6, cursor: 'default', justifyContent: 'space-between' }}>
+                style={{ color: "var(--text-faint)", cursor: 'default', justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                  <span style={{ color: "var(--primary-light)", flexShrink: 0 }}>{tool.icon}</span>
+                  <span style={{ color: "var(--primary-dark)", flexShrink: 0 }}>{tool.icon}</span>
                   {tool.label}
                 </span>
                 <span style={{
                   fontSize: '9px', fontWeight: '700', color: '#fff',
-                  background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                  background: 'linear-gradient(135deg, #b45309, #92400e)',
                   padding: '2px 7px', borderRadius: '99px', letterSpacing: '0.04em',
                   flexShrink: 0, textTransform: 'uppercase'
                 }}>Segera</span>
               </div>
             ) : (
               <Link key={tool.id} href={tool.href} className="sidebar-tool-item" id={`sidebar-tool-${tool.id}`}>
-                <span style={{ color: "var(--primary-light)", flexShrink: 0 }}>{tool.icon}</span>
+                <span style={{ color: "var(--primary-dark)", flexShrink: 0 }}>{tool.icon}</span>
                 {tool.label}
               </Link>
             )
@@ -166,6 +166,9 @@ export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDe
           <div className="sidebar-section-label">Hari Ini</div>
           <div style={{ padding: "0 16px 8px 16px" }}>
             <input 
+              id="chat-history-search"
+              name="chatHistorySearch"
+              aria-label="Cari riwayat konsultasi"
               type="text" 
               placeholder="Cari riwayat..." 
               value={searchQuery}
@@ -208,7 +211,7 @@ export default function Sidebar({ isOpen, onClose, onNewChat, onSelectChat, onDe
             rel="noopener noreferrer"
             className="upgrade-btn" 
             style={{ 
-              background: "linear-gradient(135deg, #10B981, #059669)", 
+              background: "linear-gradient(135deg, #059669, #047857)", 
               color: "white",
               border: "none",
               marginBottom: "0",

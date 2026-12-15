@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { GEMINI_MODEL_ID, GROQ_MODEL_ID, GROQ_RESEARCH_MODEL_ID, getGeminiGenerationSettings, getGroqGenerationSettings, selectGroqModel, shouldUseLiveResearch } from "@/lib/ai/generation-config";
+import {
+  GEMINI_MODEL_ID,
+  GROQ_MODEL_ID,
+  GROQ_RESEARCH_MODEL_ID,
+  getGeminiGenerationSettings,
+  getGroqGenerationSettings,
+  resolveProviderChain,
+  selectGroqModel,
+  shouldUseLiveResearch,
+} from "@/lib/ai/generation-config";
 
 describe("Gemini generation settings", () => {
   it("reserves the output budget for a visible answer", () => {
@@ -41,5 +50,30 @@ describe("Groq generation settings", () => {
 
     expect(GROQ_MODEL_ID).toBe("openai/gpt-oss-120b");
     expect(settings).toEqual({ temperature: 0.2, maxOutputTokens: 4_096 });
+  });
+});
+
+describe("Provider chain routing", () => {
+  it("prefers Groq with Gemini fallback for text requests when both keys exist", () => {
+    expect(resolveProviderChain({ groqApiKey: "gsk_test", googleApiKey: "AIza_test", hasImages: false })).toEqual([
+      "groq",
+      "google",
+    ]);
+  });
+
+  it("routes image attachments directly to Gemini when available", () => {
+    expect(resolveProviderChain({ groqApiKey: "gsk_test", googleApiKey: "AIza_test", hasImages: true })).toEqual([
+      "google",
+    ]);
+  });
+
+  it("returns an empty chain when images are sent without a Gemini key", () => {
+    expect(resolveProviderChain({ groqApiKey: "gsk_test", googleApiKey: "", hasImages: true })).toEqual([]);
+  });
+
+  it("falls back to single configured provider for text requests", () => {
+    expect(resolveProviderChain({ groqApiKey: "gsk_test", googleApiKey: "", hasImages: false })).toEqual(["groq"]);
+    expect(resolveProviderChain({ groqApiKey: "", googleApiKey: "AIza_test", hasImages: false })).toEqual(["google"]);
+    expect(resolveProviderChain({ groqApiKey: "", googleApiKey: "", hasImages: false })).toEqual([]);
   });
 });

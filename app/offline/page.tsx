@@ -22,7 +22,7 @@ export default function OfflineConsultationPage() {
       </div>
 
       {/* Main Content */}
-      <div style={{ maxWidth: "600px", width: "100%", textAlign: "center", zIndex: 10, position: "relative" }}>
+      <main style={{ maxWidth: "600px", width: "100%", textAlign: "center", zIndex: 10, position: "relative" }}>
         <div style={{
           display: "inline-flex",
           alignItems: "center",
@@ -102,7 +102,7 @@ export default function OfflineConsultationPage() {
         <p style={{ marginTop: "16px", fontSize: "13px", color: "var(--text-faint)" }}>
           Atau kunjungi kantor kami di Jakarta Selatan. Senin-Jumat, 09.00 - 17.00 WIB.
         </p>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useId } from "react";
 import Link from "next/link";
 import {
   PTKP_OPTIONS,
@@ -35,13 +35,15 @@ function InputField({ label, value, onChange, prefix = "Rp", note, disabled }: {
   label: string; value: string; onChange: (v: string) => void;
   prefix?: string; note?: string; disabled?: boolean;
 }) {
+  const id = useId();
   return (
     <div className="kalk-field">
-      <label className="kalk-label">{label}</label>
+      <label className="kalk-label" htmlFor={id}>{label}</label>
       {note && <p className="kalk-note">{note}</p>}
       <div className="kalk-input-wrap">
         {prefix && <span className="kalk-prefix">{prefix}</span>}
         <input
+          id={id}
           className="kalk-input"
           type="text"
           inputMode="numeric"
@@ -63,11 +65,12 @@ function SelectField({ label, options, value, onChange, note }: {
   label: string; options: { value: string; label: string }[];
   value: string; onChange: (v: string) => void; note?: string;
 }) {
+  const id = useId();
   return (
     <div className="kalk-field">
-      <label className="kalk-label">{label}</label>
+      <label className="kalk-label" htmlFor={id}>{label}</label>
       {note && <p className="kalk-note">{note}</p>}
-      <select className="kalk-select" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} className="kalk-select" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(opt => (
           <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
@@ -313,7 +316,7 @@ export default function KalkulatorPage() {
 
   return (
     <div className="kalk-shell">
-    <div className="kalk-page">
+    <main className="kalk-page">
       {/* Back Button */}
       <Link href="/" className="kalk-back-btn">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -525,7 +528,7 @@ export default function KalkulatorPage() {
           color: var(--text-muted); line-height: 1.6;
         }
       `}</style>
-    </div>
+    </main>
     </div>
   );
 }

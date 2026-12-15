@@ -1,6 +1,33 @@
+export type AIProvider = "groq" | "google";
+
 export const GEMINI_MODEL_ID = "gemini-2.5-flash";
 export const GROQ_MODEL_ID = "openai/gpt-oss-120b";
 export const GROQ_RESEARCH_MODEL_ID = "groq/compound";
+
+export interface ProviderChainOptions {
+  groqApiKey?: string;
+  googleApiKey?: string;
+  hasImages?: boolean;
+}
+
+/**
+ * Selects provider execution order for a chat request.
+ * Image attachments require a vision-capable provider (Gemini), while text/PDF
+ * requests use Groq first and automatically fall back to Gemini when configured.
+ */
+export function resolveProviderChain({ groqApiKey, googleApiKey, hasImages = false }: ProviderChainOptions): AIProvider[] {
+  const hasGroq = Boolean(groqApiKey?.trim());
+  const hasGoogle = Boolean(googleApiKey?.trim());
+
+  if (hasImages) {
+    return hasGoogle ? ["google"] : [];
+  }
+
+  const chain: AIProvider[] = [];
+  if (hasGroq) chain.push("groq");
+  if (hasGoogle) chain.push("google");
+  return chain;
+}
 
 const LIVE_RESEARCH_PATTERNS = [
   /\b(terbaru|terkini|sekarang|saat ini|hari ini|update|sudah berlaku|masih berlaku)\b/i,
