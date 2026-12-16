@@ -388,7 +388,7 @@ export default function KalkulatorPage() {
               </Link>
               {exhaustedTier === "guest" && (
                 <Link href="/login" className="kalk-upgrade-secondary">
-                  Login Google
+                  Login Email
                 </Link>
               )}
             </div>
