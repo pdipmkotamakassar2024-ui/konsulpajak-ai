@@ -48,15 +48,15 @@ export async function generateMetadata({
   const page = Math.max(1, Number.parseInt(sp.page || "1", 10) || 1);
   const isFilteredOrPaginated = Boolean(q || kategori || tag || page > 1);
 
-  let title = "Portal Artikel & Panduan Pajak Indonesia Terbaru | KonsulPajak AI";
+  let title = "Berita Pajak Terkini & Panduan Pajak Indonesia | KonsulPajak AI";
   if (q) {
-    title = `Cari "${q}" — Artikel Pajak Indonesia | KonsulPajak AI`;
+    title = `Cari "${q}" — Berita Pajak Terkini | KonsulPajak AI`;
   } else if (kategori) {
-    title = `Kategori ${kategori} — Artikel Pajak Indonesia | KonsulPajak AI`;
+    title = `Kategori ${kategori} — Berita Pajak Terkini | KonsulPajak AI`;
   } else if (tag) {
-    title = `Topik #${tag} — Artikel Pajak Indonesia | KonsulPajak AI`;
+    title = `Topik #${tag} — Berita Pajak Terkini | KonsulPajak AI`;
   } else if (page > 1) {
-    title = `Artikel Pajak Indonesia (Halaman ${page}) | KonsulPajak AI`;
+    title = `Berita Pajak Terkini (Halaman ${page}) | KonsulPajak AI`;
   }
 
   return {
@@ -183,7 +183,7 @@ export default async function ArtikelPortalPage({
                 ? `Artikel Topik #${tag}`
                 : search
                   ? `Hasil Pencarian "${search}"`
-                  : "Portal Artikel & Panduan Pajak Terkini"}
+                  : "Berita Pajak Terkini"}
           </h1>
           <p style={{ margin: 0, fontSize: "14.5px", lineHeight: 1.6, color: "#475569", maxWidth: "760px" }}>
             {activeCategoryObj?.description ||
@@ -325,7 +325,7 @@ export default async function ArtikelPortalPage({
           <section aria-label="Daftar Artikel Terbaru">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
               <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 800, color: "#0F172A" }}>
-                {data.isFiltered ? "Artikel Ditemukan" : "Artikel Pajak Terbaru"}
+                {data.isFiltered ? "Berita Ditemukan" : "Berita Pajak Terkini"}
               </h2>
               <span style={{ fontSize: "12.5px", color: "#64748B", fontWeight: 600 }}>
                 Halaman {data.page} dari {data.totalPages}

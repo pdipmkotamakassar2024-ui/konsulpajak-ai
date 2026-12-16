@@ -238,7 +238,7 @@ export default function ChatInputBar({ onSend, isLoading, quota }: ChatInputBarP
           </span>
           {quota.tier === "guest" && (
             <Link href="/login" style={{ color: "var(--primary-dark)", fontWeight: 600, textDecoration: "none" }}>
-              Login Google (5 kuota)
+              Login Email (5 kuota)
             </Link>
           )}
         </div>

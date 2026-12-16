@@ -367,14 +367,14 @@ export function PortalFooter() {
         }}
       >
         <div>
-          <strong style={{ color: "#0F172A" }}>KonsulPajak AI</strong> — Portal Artikel & Asisten Perpajakan Indonesia.
+          <strong style={{ color: "#0F172A" }}>KonsulPajak AI</strong> — Berita Pajak Terkini & Asisten Perpajakan Indonesia.
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "18px", flexWrap: "wrap" }}>
           <Link href="/" style={{ color: "#334155", textDecoration: "none", fontWeight: 500 }}>
             Tanya AI
           </Link>
           <Link href="/artikel" style={{ color: "#334155", textDecoration: "none", fontWeight: 500 }}>
-            Artikel Pajak
+            Berita Pajak Terkini
           </Link>
           <Link href="/kalkulator" style={{ color: "#334155", textDecoration: "none", fontWeight: 500 }}>
             Kalkulator PPh 21

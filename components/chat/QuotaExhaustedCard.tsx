@@ -134,7 +134,7 @@ export default function QuotaExhaustedCard({
                       textDecoration: "none",
                     }}
                   >
-                    Login Google (dapat 5 kuota)
+                    Login Email (dapat 5 kuota)
                   </Link>
                 )}
 

@@ -58,7 +58,7 @@ export default function PortalHeader({ initialQuery = "", activeSection = "porta
                 KonsulPajak AI
               </span>
               <span style={{ fontSize: "11px", fontWeight: 700, color: "#2563EB", letterSpacing: "0.04em" }}>
-                PORTAL ARTIKEL PAJAK
+                BERITA PAJAK TERKINI
               </span>
             </div>
           </Link>
@@ -83,7 +83,7 @@ export default function PortalHeader({ initialQuery = "", activeSection = "porta
               }}
             >
               <Newspaper size={14} />
-              Beranda Artikel
+              Beranda Berita
             </Link>
             <Link
               href="/"
@@ -162,8 +162,8 @@ export default function PortalHeader({ initialQuery = "", activeSection = "porta
               name="q"
               id="portal-search-q"
               defaultValue={initialQuery}
-              placeholder="Cari artikel, SP2DK, PPh 21..."
-              aria-label="Cari artikel pajak"
+              placeholder="Cari berita, SP2DK, PPh 21..."
+              aria-label="Cari berita pajak terkini"
               style={{
                 border: "none",
                 outline: "none",
