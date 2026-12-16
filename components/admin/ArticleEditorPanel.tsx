@@ -6,7 +6,6 @@ import ArticleMarkdown from "@/components/articles/ArticleMarkdown";
 import { slugifyTitle } from "@/lib/articles/helpers";
 import type {
   ArticleCategory,
-  ArticleFaq,
   ArticleSource,
   ArticleStatus,
   EditorialAuthorPublic,
@@ -88,7 +87,6 @@ export default function ArticleEditorPanel({
   const [publishedLocal, setPublishedLocal] = useState("");
   const [metaTitle, setMetaTitle] = useState("");
   const [metaDescription, setMetaDescription] = useState("");
-  const [faqs, setFaqs] = useState<ArticleFaq[]>([]);
   const [sources, setSources] = useState<ArticleSource[]>([]);
   const [relatedToolLabel, setRelatedToolLabel] = useState("");
   const [relatedToolHref, setRelatedToolHref] = useState("");
@@ -131,7 +129,6 @@ export default function ArticleEditorPanel({
     setPublishedLocal("");
     setMetaTitle("");
     setMetaDescription("");
-    setFaqs([]);
     setSources([{ label: "DJP — Portal Resmi Direktorat Jenderal Pajak", url: "https://www.pajak.go.id" }]);
     setRelatedToolLabel("Tanya KonsulPajak AI");
     setRelatedToolHref("/");
@@ -156,7 +153,6 @@ export default function ArticleEditorPanel({
     setPublishedLocal(toLocalInputValue(art.published_at));
     setMetaTitle(art.meta_title || "");
     setMetaDescription(art.meta_description || "");
-    setFaqs(art.faqs || []);
     setSources(art.sources || []);
     setRelatedToolLabel(art.related_tool?.label || "");
     setRelatedToolHref(art.related_tool?.href || "");
@@ -249,7 +245,7 @@ export default function ArticleEditorPanel({
         published_at: publishedLocal ? new Date(publishedLocal).toISOString() : null,
         meta_title: metaTitle || null,
         meta_description: metaDescription || null,
-        faqs,
+        faqs: [],
         sources,
         related_tool:
           relatedToolLabel.trim() && relatedToolHref.trim()
@@ -592,86 +588,44 @@ export default function ArticleEditorPanel({
             </div>
           </div>
 
-          {/* FAQ, Sources & Related Tool */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "14px" }}>
-            <div style={{ padding: "14px", background: "#F8FAFC", borderRadius: "12px", border: "1px solid #E2E8F0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                <span style={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>FAQ Artikel ({faqs.length})</span>
-                <button
-                  type="button"
-                  onClick={() => setFaqs((prev) => [...prev, { q: "", a: "" }])}
-                  style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #CBD5E1", background: "white", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
-                >
-                  + FAQ
-                </button>
-              </div>
-              <div style={{ display: "grid", gap: "8px" }}>
-                {faqs.map((faq, idx) => (
-                  <div key={idx} style={{ display: "grid", gap: "4px", padding: "8px", background: "white", borderRadius: "8px", border: "1px solid #E2E8F0" }}>
-                    <input
-                      type="text"
-                      value={faq.q}
-                      onChange={(e) => setFaqs((prev) => prev.map((x, i) => (i === idx ? { ...x, q: e.target.value } : x)))}
-                      placeholder="Pertanyaan..."
-                      style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12.5px" }}
-                    />
-                    <textarea
-                      rows={2}
-                      value={faq.a}
-                      onChange={(e) => setFaqs((prev) => prev.map((x, i) => (i === idx ? { ...x, a: e.target.value } : x)))}
-                      placeholder="Jawaban ringkas..."
-                      style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12.5px" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setFaqs((prev) => prev.filter((_, i) => i !== idx))}
-                      style={{ justifySelf: "end", border: 0, background: "transparent", color: "#DC2626", fontSize: "11.5px", cursor: "pointer" }}
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                ))}
-              </div>
+          {/* Sources */}
+          <div style={{ padding: "14px", background: "#F8FAFC", borderRadius: "12px", border: "1px solid #E2E8F0" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+              <span style={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>Sumber Resmi ({sources.length})</span>
+              <button
+                type="button"
+                onClick={() => setSources((prev) => [...prev, { label: "", url: "https://" }])}
+                style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #CBD5E1", background: "white", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
+              >
+                + Sumber
+              </button>
             </div>
-
-            <div style={{ padding: "14px", background: "#F8FAFC", borderRadius: "12px", border: "1px solid #E2E8F0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-                <span style={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>Sumber Resmi ({sources.length})</span>
-                <button
-                  type="button"
-                  onClick={() => setSources((prev) => [...prev, { label: "", url: "https://" }])}
-                  style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #CBD5E1", background: "white", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
-                >
-                  + Sumber
-                </button>
-              </div>
-              <div style={{ display: "grid", gap: "8px" }}>
-                {sources.map((src, idx) => (
-                  <div key={idx} style={{ display: "grid", gap: "4px", padding: "8px", background: "white", borderRadius: "8px", border: "1px solid #E2E8F0" }}>
-                    <input
-                      type="text"
-                      value={src.label}
-                      onChange={(e) => setSources((prev) => prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))}
-                      placeholder="Label (mis. DJP — PMK 111/2025)"
-                      style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12.5px" }}
-                    />
-                    <input
-                      type="url"
-                      value={src.url}
-                      onChange={(e) => setSources((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))}
-                      placeholder="https://www.pajak.go.id/..."
-                      style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12.5px" }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setSources((prev) => prev.filter((_, i) => i !== idx))}
-                      style={{ justifySelf: "end", border: 0, background: "transparent", color: "#DC2626", fontSize: "11.5px", cursor: "pointer" }}
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                ))}
-              </div>
+            <div style={{ display: "grid", gap: "8px" }}>
+              {sources.map((src, idx) => (
+                <div key={idx} style={{ display: "grid", gap: "4px", padding: "8px", background: "white", borderRadius: "8px", border: "1px solid #E2E8F0" }}>
+                  <input
+                    type="text"
+                    value={src.label}
+                    onChange={(e) => setSources((prev) => prev.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x)))}
+                    placeholder="Label (mis. DJP — PMK 111/2025)"
+                    style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12.5px" }}
+                  />
+                  <input
+                    type="url"
+                    value={src.url}
+                    onChange={(e) => setSources((prev) => prev.map((x, i) => (i === idx ? { ...x, url: e.target.value } : x)))}
+                    placeholder="https://www.pajak.go.id/..."
+                    style={{ padding: "6px 8px", borderRadius: "6px", border: "1px solid #CBD5E1", fontSize: "12.5px" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSources((prev) => prev.filter((_, i) => i !== idx))}
+                    style={{ justifySelf: "end", border: 0, background: "transparent", color: "#DC2626", fontSize: "11.5px", cursor: "pointer" }}
+                  >
+                    Hapus
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
 
