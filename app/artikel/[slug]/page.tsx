@@ -196,29 +196,10 @@ export default async function ArtikelDetailPage({ params, searchParams }: PagePr
     ],
   };
 
-  const faqJsonLd =
-    article.faqs.length > 0
-      ? {
-          "@context": "https://schema.org",
-          "@type": "FAQPage",
-          mainEntity: article.faqs.map((faq) => ({
-            "@type": "Question",
-            name: faq.q,
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: faq.a,
-            },
-          })),
-        }
-      : null;
-
   return (
     <div style={{ minHeight: "100vh", background: "#F8FAFC", color: "#0F172A" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(articleJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
-      {faqJsonLd ? (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />
-      ) : null}
 
       <PortalHeader activeSection="detail" />
 
@@ -507,46 +488,7 @@ export default async function ArtikelDetailPage({ params, searchParams }: PagePr
                 </div>
               )}
 
-              {/* FAQ Section */}
-              {article.faqs.length > 0 && (
-                <section
-                  aria-label="Pertanyaan yang Sering Diajukan"
-                  style={{
-                    marginTop: "28px",
-                    padding: "20px",
-                    borderRadius: "14px",
-                    background: "#F8FAFC",
-                    border: "1px solid #E2E8F0",
-                  }}
-                >
-                  <h2 style={{ margin: "0 0 14px", fontSize: "18px", fontWeight: 800, color: "#0F172A" }}>
-                    Pertanyaan yang Sering Diajukan (FAQ)
-                  </h2>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    {article.faqs.map((faq, idx) => (
-                      <details
-                        key={idx}
-                        open={idx === 0}
-                        style={{
-                          background: "#FFFFFF",
-                          border: "1px solid #E2E8F0",
-                          borderRadius: "10px",
-                          padding: "12px 14px",
-                        }}
-                      >
-                        <summary style={{ cursor: "pointer", fontWeight: 700, fontSize: "14px", color: "#0F172A" }}>
-                          {faq.q}
-                        </summary>
-                        <p style={{ margin: "8px 0 0", fontSize: "13.5px", lineHeight: 1.65, color: "#334155" }}>
-                          {faq.a}
-                        </p>
-                      </details>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Author Bio Box */}
+              {/* Author Byline / Bio Box */}
               <div
                 style={{
                   marginTop: "26px",
