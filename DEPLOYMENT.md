@@ -23,7 +23,23 @@ Login admin terpisah dari login Google milik member dan tersedia di `https://kon
 3. Isi `ADMIN_USERNAME` dengan username yang akan digunakan pengelola.
 4. Redeploy setelah mengubah environment variables. Password tidak disimpan di Vercel atau source code; Supabase Auth yang menyimpan dan memverifikasinya.
 
-Apply every file in `supabase/migrations/` in filename order before deploying API changes. The 15 July 2026 migration adds validated constraints and the atomic `consume_chat_quota` RPC required by `/api/chat`.
+## Database Migrations & Storage
+
+Apply every file in `supabase/migrations/` in filename order before deploying API changes:
+
+1. `202606300001_harden_chat_schema.sql` — hardens chat tables, constraints, and RLS.
+2. `202607150001_atomic_quota_and_constraints.sql` — adds `consume_chat_quota` RPC and quota constraints.
+3. `202612160001_usage_monitoring_and_feature_quota.sql` — adds token/activity monitoring (`user_activity_days`, `admin_usage_metrics` RPC) and `consume_feature_quota` RPC for Kalkulator PPh 21.
+4. `202612160002_editorial_portal_cms.sql` — creates `article-images` Storage bucket (public read, 5 MB max), `article_categories`, `editorial_authors`, `articles`, `increment_article_view` RPC, and seeds initial tax articles.
+
+## Editorial Team (Redaktur) Access
+
+- **Admin Utama** signs in at `/admin/login` using `ADMIN_USERNAME` (mapped server-side to `ADMIN_LOGIN_EMAIL`, which must be listed in `ADMIN_EMAILS`) and sees all 4 tabs including AI monitoring, subscription activation, and team management.
+- **Redaktur** accounts can be added directly from `/admin` (**Kategori & Tim Redaktur**). Each Redaktur signs in at `/admin/login` using their email + password and only has access to article & category management (`/api/admin/articles*`, `/api/admin/categories`).
+
+## Function Region
+
+`vercel.json` pins Serverless Functions to Singapore (`sin1`) to minimize latency for Indonesian users.
 
 ## Secret Rotation
 
