@@ -41,15 +41,15 @@ export default function AdminLoginPage() {
         <div style={{ marginBottom: "28px", textAlign: "center" }}>
           <div style={{ width: "48px", height: "48px", margin: "0 auto 14px", display: "grid", placeItems: "center", borderRadius: "14px", color: "white", background: "#2563EB", fontWeight: 800 }}>A</div>
           <h1 style={{ margin: 0, color: "#0F172A", fontSize: "25px" }}>Login Admin</h1>
-          <p style={{ margin: "8px 0 0", color: "#64748B", fontSize: "14px" }}>Akses khusus pengelola KonsulPajak AI</p>
+          <p style={{ margin: "8px 0 0", color: "#64748B", fontSize: "14px" }}>Akses Admin Utama &amp; Redaktur KonsulPajak AI</p>
         </div>
 
         {error && <div role="alert" style={{ marginBottom: "18px", padding: "12px", borderRadius: "9px", color: "#991B1B", background: "#FEE2E2", fontSize: "14px" }}>{error}</div>}
 
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "17px" }}>
           <label style={{ display: "grid", gap: "7px", color: "#334155", fontSize: "14px", fontWeight: 600 }}>
-            Username
-            <input autoComplete="username" autoFocus value={username} onChange={(event) => setUsername(event.target.value)} required style={{ width: "100%", padding: "12px 13px", border: "1px solid #CBD5E1", borderRadius: "9px", fontSize: "15px", outlineColor: "#2563EB" }} />
+            Username Admin atau Email Redaktur
+            <input autoComplete="username" placeholder="admin atau nama@konsulpajak-ai.com" autoFocus value={username} onChange={(event) => setUsername(event.target.value)} required style={{ width: "100%", padding: "12px 13px", border: "1px solid #CBD5E1", borderRadius: "9px", fontSize: "15px", outlineColor: "#2563EB" }} />
           </label>
           <label style={{ display: "grid", gap: "7px", color: "#334155", fontSize: "14px", fontWeight: 600 }}>
             Password
