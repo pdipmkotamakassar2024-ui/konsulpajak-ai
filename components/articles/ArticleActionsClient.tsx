@@ -35,11 +35,12 @@ export default function ArticleActionsClient({
     fetch(`/api/artikel/${encodeURIComponent(slug)}/view`, { method: "POST" })
       .then(async (res) => {
         if (!res.ok) return null;
-        return (await res.json()) as { view_count?: number };
+        return (await res.json()) as { view_count?: number; views?: number };
       })
       .then((data) => {
-        if (cancelled || typeof data?.view_count !== "number") return;
-        setViewCount((prev) => Math.max(prev, data.view_count!));
+        const nextCount = typeof data?.view_count === "number" ? data.view_count : data?.views;
+        if (cancelled || typeof nextCount !== "number") return;
+        setViewCount((prev) => Math.max(prev, nextCount));
       })
       .catch(() => {
         // Non-blocking analytics failure

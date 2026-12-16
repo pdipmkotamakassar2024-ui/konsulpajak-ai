@@ -124,7 +124,7 @@ export default async function ArtikelPortalPage({
             display: "flex",
             alignItems: "center",
             gap: "8px",
-            overflowX: "auto",
+            flexWrap: "wrap",
           }}
         >
           <Link
